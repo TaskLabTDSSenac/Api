@@ -14,4 +14,4 @@ class UserService:
             raise IncorrectCurrentPasswordError()
         if data.new_password == data.current_password:
             raise SamePasswordError()
-        self.repository.update_password(user, hash_password(data.new_password))
+        self.repository.update_password(user, hash_password(data.new_password)
