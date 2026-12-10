@@ -171,3 +171,92 @@ def test_cadastro_trata_duplicidade_detectada_pelo_banco():
         "ana@example.com",
         "hash-de-teste",
     )
+
+
+def test_cadastro_propaga_integridade_de_outra_origem():
+    repositorio = MagicMock()
+    repositorio.get_by_email.return_value = None
+
+    erro_banco = IntegrityError(
+        "INSERT INTO users (email) VALUES (?)",
+        ("ana@example.com",),
+        Exception("erro externo ao banco"),
+    )
+    repositorio.create.side_effect = erro_banco
+
+    dados = UserCreate(
+        name="Ana Teste",
+        email="ana@example.com",
+        password="SenhaSegura123",
+    )
+
+    with patch(
+        "app.services.auth_service.hash_password",
+        return_value="hash-de-teste",
+    ):
+        with pytest.raises(IntegrityError) as erro:
+            AuthService(repositorio).register(dados)
+
+    assert erro.value is erro_banco
+
+
+def test_cadastro_propaga_integridade_sqlite_com_outro_codigo():
+    repositorio = MagicMock()
+    repositorio.get_by_email.return_value = None
+
+    erro_sqlite = sqlite3.IntegrityError("NOT NULL constraint failed: users.name")
+    erro_sqlite.sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT_NOTNULL
+
+    erro_banco = IntegrityError(
+        "INSERT INTO users (name) VALUES (?)",
+        (None,),
+        erro_sqlite,
+    )
+    repositorio.create.side_effect = erro_banco
+
+    dados = UserCreate(
+        name="Ana Teste",
+        email="ana@example.com",
+        password="SenhaSegura123",
+    )
+
+    with patch(
+        "app.services.auth_service.hash_password",
+        return_value="hash-de-teste",
+    ):
+        with pytest.raises(IntegrityError) as erro:
+            AuthService(repositorio).register(dados)
+
+    assert erro.value is erro_banco
+
+
+def test_cadastro_propaga_restricao_unica_de_outra_coluna():
+    repositorio = MagicMock()
+    repositorio.get_by_email.return_value = None
+
+    erro_sqlite = sqlite3.IntegrityError(
+        "UNIQUE constraint failed: users.name"
+    )
+    erro_sqlite.sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT_UNIQUE
+
+    erro_banco = IntegrityError(
+        "INSERT INTO users (name) VALUES (?)",
+        ("Ana Teste",),
+        erro_sqlite,
+    )
+    repositorio.create.side_effect = erro_banco
+
+    dados = UserCreate(
+        name="Ana Teste",
+        email="ana@example.com",
+        password="SenhaSegura123",
+    )
+
+    with patch(
+        "app.services.auth_service.hash_password",
+        return_value="hash-de-teste",
+    ):
+        with pytest.raises(IntegrityError) as erro:
+            AuthService(repositorio).register(dados)
+
+    assert erro.value is erro_banco
